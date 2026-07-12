@@ -253,15 +253,15 @@ def _get_gcn_arch() -> str:
         logger.debug("Failed to get GCN arch via amdsmi: %s", e)
 
     try:
+        # Use warning (not warning_once) to avoid circular import via
+        # vllm.distributed -> current_platform during early ROCm init.
+        logger.warning(
+            "Failed to get GCN arch via amdsmi, falling back to torch.cuda. "
+            "This initializes CUDA/HIP and may cause "
+            "issues if CUDA_VISIBLE_DEVICES is not set yet."
+        )
         arch = _parse_gfx_arch(torch.cuda.get_device_properties(0).gcnArchName)
         if arch:
-            # Use warning (not warning_once) to avoid circular import via
-            # vllm.distributed -> current_platform during early ROCm init.
-            logger.warning(
-                "Failed to get GCN arch via amdsmi, falling back to torch.cuda. "
-                "This will initialize CUDA and may cause "
-                "issues if CUDA_VISIBLE_DEVICES is not set yet."
-            )
             return arch
         raise RuntimeError("torch.cuda did not report a gfx arch")
     except Exception as e:
