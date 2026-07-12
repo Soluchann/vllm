@@ -11,7 +11,7 @@ from vllm.plugins import PLATFORM_PLUGINS_GROUP, load_plugins_by_group
 from vllm.utils.import_utils import resolve_obj_by_qualname
 from vllm.utils.torch_utils import supports_xccl
 
-from .interface import CpuArchEnum, Platform, PlatformEnum
+from .interface import CpuArchEnum, Platform, PlatformEnum, in_wsl
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,35 @@ def rocm_platform_plugin() -> str | None:
         finally:
             amdsmi.amdsmi_shut_down()
     except Exception as e:
-        logger.debug("ROCm platform is not available because: %s", str(e))
+        logger.debug("ROCm platform is not available via amdsmi because: %s", str(e))
+
+    # WSL2/DXG often has no working amdsmi, but a HIP-enabled torch build can
+    # still see the GPU. Only use this path on WSL with ROCm PyTorch so NVIDIA
+    # machines never activate the ROCm plugin.
+    if not is_rocm and in_wsl():
+        try:
+            import torch
+
+            if (
+                getattr(torch.version, "hip", None) is not None
+                and torch.cuda.is_available()
+                and torch.cuda.device_count() > 0
+            ):
+                name = torch.cuda.get_device_name(0)
+                logger.debug(
+                    "Confirmed ROCm platform is available via torch on WSL: %s",
+                    name,
+                )
+                is_rocm = True
+            else:
+                logger.debug(
+                    "ROCm WSL fallback skipped "
+                    "(hip=%s, cuda_available=%s).",
+                    getattr(torch.version, "hip", None),
+                    torch.cuda.is_available(),
+                )
+        except Exception as e:
+            logger.debug("ROCm WSL fallback failed because: %s", str(e))
 
     return "vllm.platforms.rocm.RocmPlatform" if is_rocm else None
 
