@@ -107,6 +107,27 @@ def cuda_platform_plugin() -> str | None:
     return "vllm.platforms.cuda.CudaPlatform" if is_cuda else None
 
 
+def _rocm_available_via_wsl_torch() -> bool:
+    """True when WSL2/DXG exposes a HIP GPU that amdsmi cannot see."""
+    if not in_wsl():
+        return False
+    try:
+        import torch
+
+        if getattr(torch.version, "hip", None) is None:
+            return False
+        if not torch.cuda.is_available() or torch.cuda.device_count() <= 0:
+            return False
+        logger.debug(
+            "Confirmed ROCm platform is available via torch on WSL: %s",
+            torch.cuda.get_device_name(0),
+        )
+        return True
+    except Exception as e:
+        logger.debug("ROCm WSL fallback failed because: %s", str(e))
+        return False
+
+
 def rocm_platform_plugin() -> str | None:
     is_rocm = False
     logger.debug("Checking if ROCm platform is available.")
@@ -126,32 +147,10 @@ def rocm_platform_plugin() -> str | None:
         logger.debug("ROCm platform is not available via amdsmi because: %s", str(e))
 
     # WSL2/DXG often has no working amdsmi, but a HIP-enabled torch build can
-    # still see the GPU. Only use this path on WSL with ROCm PyTorch so NVIDIA
-    # machines never activate the ROCm plugin.
-    if not is_rocm and in_wsl():
-        try:
-            import torch
-
-            if (
-                getattr(torch.version, "hip", None) is not None
-                and torch.cuda.is_available()
-                and torch.cuda.device_count() > 0
-            ):
-                name = torch.cuda.get_device_name(0)
-                logger.debug(
-                    "Confirmed ROCm platform is available via torch on WSL: %s",
-                    name,
-                )
-                is_rocm = True
-            else:
-                logger.debug(
-                    "ROCm WSL fallback skipped "
-                    "(hip=%s, cuda_available=%s).",
-                    getattr(torch.version, "hip", None),
-                    torch.cuda.is_available(),
-                )
-        except Exception as e:
-            logger.debug("ROCm WSL fallback failed because: %s", str(e))
+    # still see the GPU. Keep this path WSL-only so NVIDIA hosts never activate
+    # the ROCm plugin.
+    if not is_rocm and _rocm_available_via_wsl_torch():
+        is_rocm = True
 
     return "vllm.platforms.rocm.RocmPlatform" if is_rocm else None
 
