@@ -38,10 +38,11 @@ export VLLM_ROCM_GCN_ARCH=gfx1201
 .venv/bin/python -m pytest tests/platforms/test_rocm_wsl_detection.py -v --noconftest
 ```
 
-## Publish this fork (requires GitHub auth)
+## Fork
+
+- Fork: https://github.com/Soluchann/vllm
+- Branch: https://github.com/Soluchann/vllm/tree/fix/rocm-wsl-platform-detection
 
 ```bash
-gh auth login
-gh repo fork vllm-project/vllm --remote
-git push -u <your-fork-remote> fix/rocm-wsl-platform-detection
+git clone -b fix/rocm-wsl-platform-detection https://github.com/Soluchann/vllm.git
 ```
