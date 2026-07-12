@@ -1826,7 +1826,9 @@ environment_variables: dict[str, Callable[[], Any]] = {
     # Override GCN/gfx arch string used by ROCm platform detection
     # (e.g. "gfx1201"). Useful on WSL2/DXG where amdsmi may be unavailable.
     # Get the value from `rocminfo | grep gfx` when needed.
-    "VLLM_ROCM_GCN_ARCH": lambda: os.getenv("VLLM_ROCM_GCN_ARCH", None),
+    "VLLM_ROCM_GCN_ARCH": lambda: (
+        lambda v: v.strip() if v and v.strip() else None
+    )(os.getenv("VLLM_ROCM_GCN_ARCH")),
     # Whether to use pytorch symmetric memory for allreduce
     "VLLM_ALLREDUCE_USE_SYMM_MEM": lambda: bool(
         int(os.getenv("VLLM_ALLREDUCE_USE_SYMM_MEM", "1"))

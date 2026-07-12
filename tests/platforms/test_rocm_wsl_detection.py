@@ -112,6 +112,20 @@ def test_get_gcn_arch_env_override(rocm_mod, monkeypatch: pytest.MonkeyPatch):
     assert rocm_mod._get_gcn_arch() == "gfx1201"
 
 
+def test_parse_gfx_arch_strips_feature_suffix(rocm_mod):
+    assert rocm_mod._parse_gfx_arch("gfx1201:xnack-") == "gfx1201"
+    assert rocm_mod._parse_gfx_arch("  Name: gfx1100  ") == "gfx1100"
+    assert rocm_mod._parse_gfx_arch("not-an-arch") is None
+    assert rocm_mod._parse_gfx_arch(None) is None
+
+
+def test_get_gcn_arch_env_parses_noisy_value(
+    rocm_mod, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("VLLM_ROCM_GCN_ARCH", " gfx1201:sramecc+ ")
+    assert rocm_mod._get_gcn_arch() == "gfx1201"
+
+
 def test_get_gcn_arch_torch_fallback(rocm_mod, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("VLLM_ROCM_GCN_ARCH", raising=False)
 
