@@ -119,9 +119,7 @@ def test_parse_gfx_arch_strips_feature_suffix(rocm_mod):
     assert rocm_mod._parse_gfx_arch(None) is None
 
 
-def test_get_gcn_arch_env_parses_noisy_value(
-    rocm_mod, monkeypatch: pytest.MonkeyPatch
-):
+def test_get_gcn_arch_env_parses_noisy_value(rocm_mod, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("VLLM_ROCM_GCN_ARCH", " gfx1201:sramecc+ ")
     assert rocm_mod._get_gcn_arch() == "gfx1201"
 
@@ -134,9 +132,7 @@ def test_get_gcn_arch_torch_fallback(rocm_mod, monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(rocm_mod, "_query_gcn_arch_from_amdsmi", boom)
     props = SimpleNamespace(gcnArchName="gfx1100:sramecc+")
-    monkeypatch.setattr(
-        rocm_mod.torch.cuda, "get_device_properties", lambda idx: props
-    )
+    monkeypatch.setattr(rocm_mod.torch.cuda, "get_device_properties", lambda idx: props)
     assert rocm_mod._get_gcn_arch() == "gfx1100"
 
 
