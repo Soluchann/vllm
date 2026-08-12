@@ -40,8 +40,8 @@ export VLLM_ROCM_GCN_ARCH=gfx1201
 
 ## Fork
 
-- Fork: https://github.com/Soluchann/vllm
-- Branch: https://github.com/Soluchann/vllm/tree/fix/rocm-wsl-platform-detection
+- Fork: <https://github.com/Soluchann/vllm>
+- Branch: <https://github.com/Soluchann/vllm/tree/fix/rocm-wsl-platform-detection>
 
 ```bash
 git clone -b fix/rocm-wsl-platform-detection https://github.com/Soluchann/vllm.git
