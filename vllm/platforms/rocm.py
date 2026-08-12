@@ -185,22 +185,86 @@ def _query_total_memory_from_amdsmi(physical_device_id: int) -> int:
     return amdsmi_get_gpu_memory_total(handle, AmdSmiMemoryType.VRAM)
 
 
+_GFX_ARCH_RE = re.compile(r"\b(gfx\d+[0-9a-zA-Z]*)\b")
+
+
+def _parse_gfx_arch(text: str | None) -> str | None:
+    """Extract a gfx* token from rocminfo / torch / env strings."""
+    if not text:
+        return None
+    match = _GFX_ARCH_RE.search(text.strip())
+    return match.group(1) if match else None
+
+
+def _query_gcn_arch_from_rocminfo() -> str:
+    """Parse the first gfx* arch string from rocminfo. Raises if unavailable."""
+    import shutil
+    import subprocess
+
+    if shutil.which("rocminfo") is None:
+        raise RuntimeError("rocminfo not found on PATH")
+    result = subprocess.run(
+        ["rocminfo"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"rocminfo failed with exit code {result.returncode}")
+    arch = _parse_gfx_arch(result.stdout)
+    if not arch:
+        raise RuntimeError("rocminfo did not report a gfx arch")
+    return arch
+
+
 def _get_gcn_arch() -> str:
     """
-    Get GCN arch via amdsmi (no CUDA init), fallback to torch.cuda.
-    Called once at module level; result stored in _GCN_ARCH.
+    Resolve GCN arch for the current GPU.
+
+    Order: VLLM_ROCM_GCN_ARCH env override, amdsmi (no CUDA init), torch.cuda,
+    then rocminfo. Useful on WSL2/DXG where amdsmi is often unavailable.
     """
+    env_arch = _parse_gfx_arch(envs.VLLM_ROCM_GCN_ARCH)
+    if env_arch:
+        logger.debug("Using GCN arch from VLLM_ROCM_GCN_ARCH=%s", env_arch)
+        return env_arch
+    if envs.VLLM_ROCM_GCN_ARCH:
+        logger.warning(
+            "Ignoring invalid VLLM_ROCM_GCN_ARCH=%r; expected a gfx* token "
+            "(e.g. gfx1201).",
+            envs.VLLM_ROCM_GCN_ARCH,
+        )
+
     try:
         return _query_gcn_arch_from_amdsmi()
     except Exception as e:
         logger.debug("Failed to get GCN arch via amdsmi: %s", e)
-        logger.warning_once(
+
+    try:
+        # Use warning (not warning_once) to avoid circular import via
+        # vllm.distributed -> current_platform during early ROCm init.
+        logger.warning(
             "Failed to get GCN arch via amdsmi, falling back to torch.cuda. "
-            "This will initialize CUDA and may cause "
+            "This initializes CUDA/HIP and may cause "
             "issues if CUDA_VISIBLE_DEVICES is not set yet."
         )
-    # Ultimate fallback: use torch.cuda (will initialize CUDA)
-    return torch.cuda.get_device_properties("cuda").gcnArchName
+        arch = _parse_gfx_arch(torch.cuda.get_device_properties(0).gcnArchName)
+        if arch:
+            return arch
+        raise RuntimeError("torch.cuda did not report a gfx arch")
+    except Exception as e:
+        logger.debug("Failed to get GCN arch via torch.cuda: %s", e)
+
+    try:
+        return _query_gcn_arch_from_rocminfo()
+    except Exception as e:
+        logger.debug("Failed to get GCN arch via rocminfo: %s", e)
+
+    raise RuntimeError(
+        "Unable to determine ROCm GCN arch. Set VLLM_ROCM_GCN_ARCH "
+        "(e.g. export VLLM_ROCM_GCN_ARCH=gfx1201 from `rocminfo | grep gfx`)."
+    )
 
 
 # Resolve once at module load. Uses amdsmi (no CUDA init) so Ray workers
