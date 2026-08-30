@@ -18,6 +18,13 @@ vLLM supports AMD GPUs with ROCm 6.3 or above. Pre-built wheels are available fo
     - MI350 requires ROCm 7.0 or above
     - Ryzen AI MAX / AI 300 Series requires ROCm 7.0.2 or above
 
+!!! note "WSL2 / DXG"
+    On Windows Subsystem for Linux (WSL2) with AMD GPUs, `amdsmi` may not
+    see the device. vLLM falls back to a HIP-enabled PyTorch build for
+    platform detection. If GCN/gfx arch detection still fails, set
+    `VLLM_ROCM_GCN_ARCH` from `rocminfo | grep gfx`
+    (for example `export VLLM_ROCM_GCN_ARCH=gfx1201`).
+
 --8<-- [end:requirements]
 --8<-- [start:set-up-using-python]
 

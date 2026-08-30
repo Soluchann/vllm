@@ -262,6 +262,7 @@ if TYPE_CHECKING:
     VLLM_ENABLE_COHERE_API: bool = False
     VLLM_HAS_FLASHINFER_CUBIN: bool = False
     VLLM_ROCM_FP8_MFMA_PAGE_ATTN: bool = False
+    VLLM_ROCM_GCN_ARCH: str | None = None
     VLLM_ALLREDUCE_USE_SYMM_MEM: bool = True
     VLLM_ALLREDUCE_USE_FLASHINFER: bool = True
     VLLM_TUNED_CONFIG_FOLDER: str | None = None
@@ -1855,6 +1856,11 @@ environment_variables: dict[str, Callable[[], Any]] = {
     "VLLM_ROCM_FP8_MFMA_PAGE_ATTN": lambda: bool(
         int(os.getenv("VLLM_ROCM_FP8_MFMA_PAGE_ATTN", "0"))
     ),
+    # Override GCN/gfx arch used by ROCm platform detection (e.g. "gfx1201").
+    # Useful on WSL2/DXG where amdsmi may be unavailable. From
+    # `rocminfo | grep gfx` when needed.
+    "VLLM_ROCM_GCN_ARCH": lambda: (os.getenv("VLLM_ROCM_GCN_ARCH") or "").strip()
+    or None,
     # Whether to use pytorch symmetric memory for allreduce
     "VLLM_ALLREDUCE_USE_SYMM_MEM": lambda: bool(
         int(os.getenv("VLLM_ALLREDUCE_USE_SYMM_MEM", "1"))
